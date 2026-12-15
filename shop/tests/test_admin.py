@@ -99,7 +99,12 @@ class TestAdminApi(IntegrationTestCase):
 		manager = "orders.manager@example.com"
 		if not frappe.db.exists("User", manager):
 			frappe.get_doc(
-				{"doctype": "User", "email": manager, "first_name": "Orders", "roles": [{"role": "Shop Manager"}]}
+				{
+					"doctype": "User",
+					"email": manager,
+					"first_name": "Orders",
+					"roles": [{"role": "Shop Manager"}],
+				}
 			).insert(ignore_permissions=True)
 		paid, shipped, cancelled = self.place_order(), self.place_order(), self.place_order()
 		frappe.set_user(manager)
@@ -390,7 +395,7 @@ class TestAdminApi(IntegrationTestCase):
 		company = frappe.db.get_single_value("Shop Settings", "company")
 		currency = frappe.get_cached_value("Company", company, "default_currency")
 		account = company_bank_account(company, currency)
-		self.assertIn(account, [row["name"] for row in original["company_bank_accounts"]])
+		self.assertIn(account, [row["name"] for row in settings.get_settings()["company_bank_accounts"]])
 		row = {
 			"bank_account": account,
 			"label": "Home",

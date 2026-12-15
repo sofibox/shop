@@ -526,6 +526,7 @@ def create_service_item(item_name: str) -> str:
 	item = frappe.get_doc(
 		{
 			"doctype": "Item",
+			"disabled": 0,
 			"item_code": unique_item_code(item_name),
 			"item_name": item_name,
 			"item_group": group,

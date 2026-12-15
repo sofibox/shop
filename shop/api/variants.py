@@ -202,6 +202,19 @@ def set_options(product: str, options: list, current: dict | None = None) -> dic
 	variant current names, under a new template. A new option gives the versions that exist the
 	value current names for it. Either way their stock and history stay as they are."""
 	only_managers()
+	# A caller may catch a validation error: do not leave partial templates or attributes behind.
+	savepoint = "shop_options_" + frappe.generate_hash(length=10)
+	frappe.db.savepoint(savepoint)
+	try:
+		return _set_options(product, options, current)
+	except Exception:
+		frappe.db.rollback(save_point=savepoint)
+		raise
+
+
+def _set_options(product: str, options: list, current: dict | None = None) -> dict:
+	from erpnext.stock.doctype.item.item import StockExistsForTemplate
+
 	# ERPNext's variant code checks Item permissions, which the Shop Manager role doesn't have in Desk
 	with elevated():
 		doc = frappe.get_doc("Shop Product", product)
@@ -222,7 +235,7 @@ def set_options(product: str, options: list, current: dict | None = None) -> dic
 			item.flags.ignore_permissions = True
 			try:
 				item.save(ignore_permissions=True)
-			except frappe.CannotChangeConstantError:
+			except frappe.CannotChangeConstantError, StockExistsForTemplate:
 				frappe.throw(
 					_(
 						"This version of ERPNext can't make an item with stock or sales a variant. Update ERPNext to add options to this product."
@@ -315,6 +328,8 @@ def make_combinations(doc, template_price: float, opening_stock: float, settings
 		from erpnext.controllers.item_variant import create_variant
 
 		variant = create_variant(doc.item, combination)
+		# New variants follow their template, not a site-wide creation default.
+		variant.disabled = frappe.get_cached_value("Item", doc.item, "disabled")
 		variant.flags.ignore_permissions = True
 		variant.insert(ignore_permissions=True)
 		if template_price:
@@ -412,6 +427,7 @@ def create_variant_product(
 	item = frappe.get_doc(
 		{
 			"doctype": "Item",
+			"disabled": 0,
 			"item_code": item_code,
 			"item_name": product_name,
 			"item_group": item_group or default_item_group(),

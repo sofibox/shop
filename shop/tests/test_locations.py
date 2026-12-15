@@ -309,8 +309,11 @@ class TestLocations(IntegrationTestCase):
 
 	def test_customers_can_collect_from_a_location_that_allows_it(self):
 		self.pickup_store()
+		company = frappe.get_cached_doc("Shop Settings").company
+		home = frappe.get_cached_value("Company", company, "country")
+		abroad = dict(ADDRESS, country="United States" if home != "United States" else "Australia")
 		with patch("frappe.get_hooks", side_effect=with_rates):
-			quote = totals.compute(self.basket(), ADDRESS)
+			quote = totals.compute(self.basket(), abroad)
 			shown = totals.payload(quote)
 			first = shown["shipping_groups"][0]["options"]
 			self.assertIn(
@@ -323,7 +326,7 @@ class TestLocations(IntegrationTestCase):
 
 			# collected in the store: taxed where it is collected, not at the customer's address abroad
 			both = json.dumps({self.first: f"pickup:{self.first}", self.second: f"pickup:{self.second}"})
-			collected = totals.compute(cart.resolve_cart(), ADDRESS, both)
+			collected = totals.compute(cart.resolve_cart(), abroad, both)
 		self.assertFalse(collected.export)
 		self.assertEqual(collected.tax_template, totals.tax_template_for(None))
 		self.assertEqual(sum(row.amount for row in collected.shippings), 0)

@@ -22,6 +22,12 @@ ADDRESS = {
 
 class TestReturns(IntegrationTestCase):
 	def setUp(self):
+		from shop.tests.utils import use_bank_transfer
+
+		use_bank_transfer(self)
+		from shop.tests.utils import use_settings
+
+		use_settings(self, enable_bank_transfer=1)
 		frappe.db.delete("Shop Cart")
 		fresh_request()
 
@@ -173,7 +179,10 @@ class TestReturns(IntegrationTestCase):
 		from shop.storefront import totals
 
 		order = SimpleNamespace(name="SO-1", items=[frappe._dict(item_code="SHIP-FEE", qty=1)])
-		with patch.object(totals, "is_charge_item", return_value=True), self.assertRaises(frappe.ValidationError):
+		with (
+			patch.object(totals, "is_charge_item", return_value=True),
+			self.assertRaises(frappe.ValidationError),
+		):
 			returns.validate_item(order, "SHIP-FEE", 1)
 
 	def test_a_card_refund_records_what_the_gateway_paid_back(self):
@@ -186,7 +195,9 @@ class TestReturns(IntegrationTestCase):
 		with (
 			patch.object(payment, "online_refund_controller", return_value=(request, gateway)),
 			patch.object(payment, "owed", return_value=20.0),
-			patch("erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry", return_value=entry),
+			patch(
+				"erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry", return_value=entry
+			),
 			patch("frappe.db.get_value", return_value="USD"),
 		):
 			payment.refund_online("SO-1", "CN-1")
@@ -205,7 +216,9 @@ class TestReturns(IntegrationTestCase):
 		if stripe:
 			self.assertEqual(payment.gateway_controller(stripe).doctype, "Stripe Settings")
 		if not frappe.db.exists("Payment Gateway", "PayPal"):
-			frappe.get_doc({"doctype": "Payment Gateway", "gateway": "PayPal"}).insert(ignore_permissions=True)
+			frappe.get_doc({"doctype": "Payment Gateway", "gateway": "PayPal"}).insert(
+				ignore_permissions=True
+			)
 		self.assertEqual(payment.gateway_controller("PayPal").doctype, "PayPal Settings")
 		if not frappe.db.exists("Payment Gateway", "_Test No Settings"):
 			frappe.get_doc({"doctype": "Payment Gateway", "gateway": "_Test No Settings"}).insert(
@@ -216,7 +229,9 @@ class TestReturns(IntegrationTestCase):
 	def test_a_refund_says_which_gateway_it_goes_back_through(self):
 		from shop.storefront import emails, payment, totals
 
-		with patch.object(totals, "gateway_row", return_value=frappe._dict(label="PayPal", payment_gateway="PayPal")):
+		with patch.object(
+			totals, "gateway_row", return_value=frappe._dict(label="PayPal", payment_gateway="PayPal")
+		):
 			self.assertEqual(payment.paid_through(frappe._dict(payment_gateway="PayPal")), "PayPal")
 		# a gateway the store no longer offers is called by its name
 		with patch.object(totals, "gateway_row", return_value=None):
@@ -291,9 +306,9 @@ class TestReturns(IntegrationTestCase):
 		with (
 			patch(
 				"frappe.db.get_value",
-				side_effect=lambda *a, **k: "PR-TEST"
-				if a and a[0] == "Payment Request"
-				else real_get_value(*a, **k),
+				side_effect=lambda *a, **k: (
+					"PR-TEST" if a and a[0] == "Payment Request" else real_get_value(*a, **k)
+				),
 			),
 			patch("frappe.get_doc", side_effect=get_doc),
 			patch("frappe.sendmail") as sendmail,

@@ -976,6 +976,7 @@ class TestCheckoutTotals(IntegrationTestCase):
 			frappe.get_doc(
 				{
 					"doctype": "Item",
+					"disabled": 0,
 					"item_code": code,
 					"item_name": code,
 					"item_group": "All Item Groups",

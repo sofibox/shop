@@ -59,23 +59,23 @@ class TestShippingRestrictions(IntegrationTestCase):
 
 	def quote(self, address):
 		cart.add_item(ITEM, qty=1)
-		return totals.compute(cart.resolve_cart(), address, None, "bank")
+		return totals.compute(cart.resolve_cart(), address, None, "cod")
 
 	def test_a_domestic_only_product_is_not_sent_abroad(self):
 		self.restrict(item=ONLY_HOME)
 		home = self.quote(self.home_address)
 		self.assertTrue(home.shipping)
-		abroad = totals.compute(cart.resolve_cart(), self.abroad, None, "bank")
+		abroad = totals.compute(cart.resolve_cart(), self.abroad, None, "cod")
 		self.assertIsNone(abroad.shipping)
 		name = frappe.get_cached_value("Item", ITEM, "item_name")
 		self.assertEqual(abroad.shipping_messages, [f"{name} can't be sent to {self.other}."])
 		with self.assertRaisesRegex(frappe.ValidationError, "can't be sent to"):
-			checkout.place_order(customer=BUYER, address=self.abroad, payment_method="bank")
+			checkout.place_order(customer=BUYER, address=self.abroad, payment_method="cod")
 
 	def test_an_item_group_restriction_covers_its_items(self):
 		self.restrict(group=NOT_HOME)
 		self.assertIsNone(self.quote(self.home_address).shipping)
-		self.assertTrue(totals.compute(cart.resolve_cart(), self.abroad, None, "bank").shipping)
+		self.assertTrue(totals.compute(cart.resolve_cart(), self.abroad, None, "cod").shipping)
 
 	def test_a_parent_groups_restriction_covers_the_groups_under_it(self):
 		parent = frappe.get_cached_value("Item Group", self.group, "parent_item_group")

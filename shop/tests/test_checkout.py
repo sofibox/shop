@@ -18,6 +18,12 @@ ADDRESS = {
 
 class TestCheckout(IntegrationTestCase):
 	def setUp(self):
+		from shop.tests.utils import use_bank_transfer
+
+		use_bank_transfer(self)
+		from shop.tests.utils import use_settings
+
+		use_settings(self, enable_bank_transfer=1)
 		frappe.db.delete("Shop Cart")
 		fresh_request()
 
@@ -48,7 +54,9 @@ class TestCheckout(IntegrationTestCase):
 
 	def test_tax_template_is_applied_to_the_order(self):
 		settings = frappe.get_doc("Shop Settings")
-		template = frappe.db.get_value("Sales Taxes and Charges Template", {"company": settings.company})
+		from shop.tests.utils import template as tax_template
+
+		template = tax_template(settings.company, "_Test Checkout Tax", 10, 0)
 		if not template:
 			self.skipTest("no sales tax template for the shop company")
 		frappe.db.set_single_value("Shop Settings", "tax_template", template)

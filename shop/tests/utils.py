@@ -13,9 +13,12 @@ def service(name: str, company: str) -> str:
 				"item_group": "All Item Groups",
 				"stock_uom": "Nos",
 				"is_stock_item": 0,
+				"disabled": 0,
 				"is_sales_item": 1,
 			}
 		).insert(ignore_permissions=True)
+	frappe.db.set_value("Item", name, "disabled", 0)
+	frappe.clear_document_cache("Item", name)
 	return name
 
 
@@ -24,6 +27,21 @@ def template(company: str, title: str, rate: float, included: int) -> str:
 	if name:
 		return name
 	account = frappe.db.get_value("Account", {"company": company, "account_type": "Tax", "is_group": 0})
+	if not account:
+		parent = frappe.db.get_value("Account", {"company": company, "root_type": "Liability", "is_group": 1})
+		account = (
+			frappe.get_doc(
+				{
+					"doctype": "Account",
+					"account_name": "_Test Shop Tax",
+					"company": company,
+					"parent_account": parent,
+					"account_type": "Tax",
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
 	doc = frappe.get_doc(
 		{
 			"doctype": "Sales Taxes and Charges Template",
@@ -48,7 +66,9 @@ def company_bank_account(company: str, currency: str) -> str:
 	"""An ERPNext company Bank Account in a currency, with test details, as a store would set up."""
 	name = f"_Test Shop {currency}"
 	if frappe.db.exists("Bank Account", {"account_name": name, "company": company}):
-		return frappe.db.get_value("Bank Account", {"account_name": name, "company": company})
+		account = frappe.db.get_value("Bank Account", {"account_name": name, "company": company})
+		frappe.db.set_value("Bank Account", account, "disabled", 0)
+		return account
 	if not frappe.db.exists("Bank", "_Test Shop Bank"):
 		frappe.get_doc(
 			{"doctype": "Bank", "bank_name": "_Test Shop Bank", "swift_number": "TESTXX22"}
@@ -76,6 +96,7 @@ def company_bank_account(company: str, currency: str) -> str:
 		frappe.get_doc(
 			{
 				"doctype": "Bank Account",
+				"disabled": 0,
 				"account_name": name,
 				"bank": "_Test Shop Bank",
 				"is_company_account": 1,
@@ -212,3 +233,36 @@ def fresh_request() -> None:
 	from shop.storefront.pricing import forget_rates
 
 	forget_rates()
+
+
+def use_settings(test, **values):
+	"""Explicit per-test prerequisites, restored even when assertions fail."""
+	original = {key: frappe.db.get_single_value("Shop Settings", key) for key in values}
+
+	def restore():
+		frappe.db.set_single_value("Shop Settings", original)
+		frappe.clear_cache(doctype="Shop Settings")
+
+	test.addCleanup(restore)
+	frappe.db.set_single_value("Shop Settings", values)
+	frappe.clear_cache(doctype="Shop Settings")
+
+
+def use_bank_transfer(test):
+	settings = frappe.get_doc("Shop Settings")
+	original = [row.as_dict() for row in settings.bank_accounts]
+
+	def restore():
+		doc = frappe.get_doc("Shop Settings")
+		doc.set("bank_accounts", original)
+		doc.save(ignore_permissions=True)
+		frappe.clear_cache(doctype="Shop Settings")
+
+	test.addCleanup(restore)
+	use_settings(test, enable_bank_transfer=1)
+	settings.reload()
+	account = company_bank_account(settings.company, settings.currency)
+	settings.set("bank_accounts", [{"bank_account": account}])
+	settings.enable_bank_transfer = 1
+	settings.save(ignore_permissions=True)
+	frappe.clear_cache(doctype="Shop Settings")

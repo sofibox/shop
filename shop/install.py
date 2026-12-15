@@ -334,6 +334,9 @@ def sync_templates():
 	from shop.themes import organize_template_folders
 
 	sync_builder_templates(app="shop", publish=False)
+	from shop.template_components import sync_template_components
+
+	sync_template_components()
 	organize_template_folders()
 
 

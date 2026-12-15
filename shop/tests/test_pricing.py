@@ -16,6 +16,9 @@ MOVED = ("_Test Rates Fixings", "_Test Rates Fasteners")
 def ensure(doctype, name, values):
 	if not frappe.db.exists(doctype, name):
 		frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True)
+	if doctype == "Item" and "disabled" in values:
+		frappe.db.set_value("Item", name, "disabled", values["disabled"])
+		frappe.clear_document_cache("Item", name)
 	return name
 
 
@@ -39,6 +42,7 @@ class TestRates(IntegrationTestCase):
 					"item_group": group,
 					"stock_uom": "Nos",
 					"is_stock_item": 0,
+					"disabled": 0,
 				},
 			)
 			if not frappe.db.exists("Item Price", {"item_code": item, "price_list": self.price_list}):

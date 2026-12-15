@@ -6,9 +6,21 @@ from shop.routes import store_url
 AUTHORIZED_STATUSES = ("Authorized", "Verified", "Completed")
 
 
+WEBSHOP_CONTROLLER = "webshop.webshop.doctype.override_doctype.payment_request.PaymentRequest"
+
+
 class ShopPaymentRequest(PaymentRequest):
+	def for_webshop_order(self):
+		return (
+			"webshop" in frappe.get_installed_apps()
+			and self.reference_doctype == "Sales Order"
+			and frappe.db.get_value("Sales Order", self.reference_name, "order_type") == "Shopping Cart"
+		)
+
 	def on_payment_authorized(self, status: str | None = None) -> str | None:
 		"""Called by payments gateway controllers after a successful payment."""
+		if not self.for_store_order() and self.for_webshop_order():
+			return frappe.get_attr(WEBSHOP_CONTROLLER).on_payment_authorized(self, status)
 		if status not in AUTHORIZED_STATUSES:
 			return None
 		self.flags.ignore_permissions = True

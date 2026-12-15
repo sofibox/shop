@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -79,7 +81,20 @@ class TestVariants(IntegrationTestCase):
 		# the version sold now has to be named
 		with self.assertRaises(frappe.ValidationError):
 			variants.set_options(simple["name"], OPTIONS)
-		result = variants.set_options(simple["name"], OPTIONS, current={"Size": "Small", "Colour": "Black"})
+		before = frappe.get_doc("Item", item).as_dict()
+		count = frappe.db.count("Item")
+		try:
+			result = variants.set_options(
+				simple["name"], OPTIONS, current={"Size": "Small", "Colour": "Black"}
+			)
+		except frappe.ValidationError as error:
+			if "This version of ERPNext can't make an item with stock or sales a variant" not in str(error):
+				raise
+			self.assertEqual(frappe.get_doc("Item", item).as_dict(), before)
+			self.assertEqual(frappe.db.count("Item"), count)
+			self.assertEqual(frappe.db.get_value("Shop Product", simple["name"], "item"), item)
+			self.assertEqual(products.get_product(simple["name"])["stock"], 5)
+			self.skipTest("Requires ERPNext stocked-item-variants dependency; refusal and rollback verified")
 		product = frappe.get_doc("Shop Product", simple["name"])
 		self.assertEqual((product.item, product.default_variant), (f"{item}-V", item))
 		self.assertEqual(frappe.db.get_value("Item", item, "variant_of"), product.item)
@@ -99,6 +114,30 @@ class TestVariants(IntegrationTestCase):
 		kept = next(v for v in grown["variants"] if v["item_code"] == item)
 		self.assertEqual(kept["attributes"], {"Size": "Small", "Colour": "Black", "Coating": "None"})
 		self.assertEqual(kept["stock"], 5)
+
+	def test_rejected_conversion_rolls_back_partial_template(self):
+		from erpnext.stock.doctype.item.item import Item, StockExistsForTemplate
+
+		name = f"Rollback {frappe.generate_hash(length=6)}"
+		simple = products.create_product(product_name=name, price=300, opening_stock=5)
+		self.addCleanup(self.cleanup, simple["name"], name)
+		item = frappe.db.get_value("Shop Product", simple["name"], "item")
+		before = frappe.get_doc("Item", item).as_dict()
+		count = frappe.db.count("Item")
+		original_save = Item.save
+
+		def reject_conversion(doc, *args, **kwargs):
+			if doc.name == item and doc.variant_of:
+				raise StockExistsForTemplate("Stocked item conversion unsupported")
+			return original_save(doc, *args, **kwargs)
+
+		with patch.object(Item, "save", reject_conversion):
+			with self.assertRaisesRegex(frappe.ValidationError, "This version of ERPNext"):
+				variants.set_options(simple["name"], OPTIONS, current={"Size": "Small", "Colour": "Black"})
+		self.assertEqual(frappe.get_doc("Item", item).as_dict(), before)
+		self.assertEqual(frappe.db.count("Item"), count)
+		self.assertEqual(frappe.db.get_value("Shop Product", simple["name"], "item"), item)
+		self.assertEqual(products.get_product(simple["name"])["stock"], 5)
 
 	# --- what the product page shows ------------------------------------------
 

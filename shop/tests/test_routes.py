@@ -113,6 +113,9 @@ class TestRouteHelpers(UnitTestCase):
 
 class TestRoutePrefixThemes(IntegrationTestCase):
 	def setUp(self):
+		from shop.tests.utils import use_settings
+
+		use_settings(self, active_theme=None, route_prefix=None)
 		self.home_page = frappe.db.get_single_value("Builder Settings", "home_page")
 
 	def tearDown(self):
@@ -124,7 +127,9 @@ class TestRoutePrefixThemes(IntegrationTestCase):
 		frappe.db.set_single_value("Builder Settings", "home_page", self.home_page)
 
 	def live_routes(self):
-		return set(frappe.get_all("Builder Page", filters={"is_template": 0}, pluck="route"))
+		settings = frappe.get_doc("Shop Settings")
+		names = [row.page for row in settings.theme_pages if row.template_group == settings.active_theme]
+		return set(frappe.get_all("Builder Page", filters={"name": ["in", names]}, pluck="route"))
 
 	def test_theme_applied_under_prefix_keeps_site_home_page(self):
 		frappe.db.set_single_value("Builder Settings", "home_page", "site-home")
