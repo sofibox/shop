@@ -15,10 +15,13 @@ class TestPayments(IntegrationTestCase):
 		self.settings = frappe.get_doc("Shop Settings")
 		# a Payment Request needs a gateway app's controller: the site's gateway account, if any
 		self.gateway_account = frappe.db.get_value("Payment Gateway Account", {}, "name")
-		self.original_gateways = [row.payment_gateway for row in self.settings.payment_gateways]
+		self.original_gateways = [row.as_dict() for row in self.settings.payment_gateways]
 
 	def tearDown(self):
-		self.use_gateway(*self.original_gateways)
+		settings = frappe.get_doc("Shop Settings")
+		settings.set("payment_gateways", self.original_gateways)
+		settings.save(ignore_permissions=True)
+		frappe.clear_cache(doctype="Shop Settings")
 
 	def use_gateway(self, *gateways):
 		"""Checkout offers these Payment Gateways, or the one of the site's gateway account."""

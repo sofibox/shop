@@ -8,6 +8,7 @@ const BUYER = {
 	city: "Bengaluru",
 	state: "Karnataka",
 	pincode: "560001",
+	country: "India",
 };
 
 test.describe("storefront", () => {
@@ -93,6 +94,7 @@ test.describe("storefront", () => {
 		await page.fill('[name="city"]', BUYER.city);
 		await page.fill('[name="state"]', BUYER.state);
 		await page.fill('[name="pincode"]', BUYER.pincode);
+		await page.fill('[name="country"]', BUYER.country);
 		await page.locator('[data-shop="checkout-form"] [type="submit"]').click();
 
 		await page.waitForURL(/order-confirmation/);

@@ -46,8 +46,12 @@ class TestCatalog(IntegrationTestCase):
 
 	def test_collections_have_counts(self):
 		collections = catalog.get_collections()
-		self.assertEqual(len(collections), 4)
-		self.assertTrue(all(c.product_count > 0 for c in collections))
+		from shop.demo import COLLECTIONS
+
+		demo_titles = {row["title"] for row in COLLECTIONS}
+		demo_collections = [c for c in collections if c.title in demo_titles]
+		self.assertEqual(len(demo_collections), len(demo_titles))
+		self.assertTrue(all(c.product_count > 0 for c in demo_collections))
 
 	def test_a_collection_inside_another(self):
 		from shop.storefront import page_data

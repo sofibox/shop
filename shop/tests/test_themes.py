@@ -5,6 +5,11 @@ from shop.themes import apply_theme, ensure_default_theme, list_themes, reset_th
 
 
 class TestThemes(IntegrationTestCase):
+	def setUp(self):
+		from shop.tests.utils import use_settings
+
+		use_settings(self, active_theme=None, route_prefix=None)
+
 	def tearDown(self):
 		settings = frappe.get_cached_doc("Shop Settings")
 		if settings.active_theme:
@@ -14,7 +19,10 @@ class TestThemes(IntegrationTestCase):
 		ensure_default_theme()
 		settings = frappe.get_doc("Shop Settings")
 		self.assertEqual(settings.active_theme, "frappe")
-		live_pages = frappe.get_all("Builder Page", filters={"is_template": 0}, fields=["route", "published"])
+		names = [row.page for row in settings.theme_pages if row.template_group == settings.active_theme]
+		live_pages = frappe.get_all(
+			"Builder Page", filters={"name": ["in", names]}, fields=["route", "published"]
+		)
 		self.assertEqual(len(live_pages), 16)
 		routes = {page.route for page in live_pages}
 		# the store's account, trade, quote and terms pages are part of the theme
@@ -89,7 +97,8 @@ def live_page(route: str) -> str:
 
 def first_part(blocks, component: str) -> str:
 	for node in blocks:
-		if node.get("isChildOfComponent") == component:
+		reference = node.get("isChildOfComponent") or ""
+		if reference == component or reference.startswith(component + "-"):
 			return node["referenceBlockId"]
 		found = first_part(node.get("children") or [], component)
 		if found:

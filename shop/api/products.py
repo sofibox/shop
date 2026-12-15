@@ -313,6 +313,7 @@ def create_product(
 	frappe.get_doc(
 		{
 			"doctype": "Item",
+			"disabled": 0,
 			"item_code": item_code,
 			"item_name": product_name,
 			"item_group": item_group or default_item_group(),

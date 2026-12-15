@@ -141,6 +141,7 @@ def charge_item(company, code: str, name: str, income_account: str) -> str:
 		doc.update(
 			{
 				"item_code": code,
+				"disabled": 0,
 				"item_name": _(name),
 				"description": _(name),
 				"item_group": service_item_group(),

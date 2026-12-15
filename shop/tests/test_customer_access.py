@@ -176,5 +176,5 @@ class TestOwingSummary(IntegrationTestCase):
 		summary = owing_summary([row(100), row(50.5, due="2026-12-01"), row(0)])
 		self.assertIn("on 2 invoices", summary)
 		self.assertIn("150.50", summary)
-		self.assertIn("Next due 01-12-2026", summary)
+		self.assertIn("Next due " + frappe.utils.formatdate("2026-12-01"), summary)
 		self.assertIn("1 overdue", owing_summary([row(100, overdue=True), row(20)]))

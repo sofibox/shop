@@ -130,16 +130,46 @@ PRODUCTS = [
 
 
 REVIEWERS = [
-	("Aarav Mehta", 5, "Worth every rupee", "Quality is clearly a step above what you usually get at this price. Would order again."),
-	("Priya Nair", 5, "Exactly as described", "Arrived in two days, well packed, and looks exactly like the photos."),
-	("Rohan Iyer", 4, "Very good, minor nitpick", "Really solid product. Knocking a star off only because the packaging felt excessive."),
-	("Sneha Kulkarni", 5, "Gift approved", "Bought this as a gift and it was a hit. Finish and feel are premium."),
-	("Vikram Rao", 4, "Good value", "Does what it promises. The little details show someone cared while making it."),
+	(
+		"Aarav Mehta",
+		5,
+		"Worth every rupee",
+		"Quality is clearly a step above what you usually get at this price. Would order again.",
+	),
+	(
+		"Priya Nair",
+		5,
+		"Exactly as described",
+		"Arrived in two days, well packed, and looks exactly like the photos.",
+	),
+	(
+		"Rohan Iyer",
+		4,
+		"Very good, minor nitpick",
+		"Really solid product. Knocking a star off only because the packaging felt excessive.",
+	),
+	(
+		"Sneha Kulkarni",
+		5,
+		"Gift approved",
+		"Bought this as a gift and it was a hit. Finish and feel are premium.",
+	),
+	(
+		"Vikram Rao",
+		4,
+		"Good value",
+		"Does what it promises. The little details show someone cared while making it.",
+	),
 	("Ananya Sharma", 5, "Second purchase", "Liked the first one so much I ordered another for the office."),
 	("Karthik Menon", 3, "Decent", "It is fine for the price, though I expected it to be slightly bigger."),
 	("Divya Pillai", 5, "Everyday favourite", "Has survived daily use for a month and still looks new."),
 	("Arjun Bose", 4, "Recommended", "Fast delivery and honest product photos. Would recommend to friends."),
-	("Meera Joshi", 5, "Lovely finish", "The texture and finish are lovely in person, photos do not do it justice."),
+	(
+		"Meera Joshi",
+		5,
+		"Lovely finish",
+		"The texture and finish are lovely in person, photos do not do it justice.",
+	),
 ]
 
 
@@ -357,10 +387,10 @@ def create_attributes():
 	}
 	for attribute, values in attributes.items():
 		doc = get_or_new("Item Attribute", attribute, {"attribute_name": attribute})
-		existing_values = {row.attribute_value for row in doc.item_attribute_values}
-		existing_abbrs = {row.abbr for row in doc.item_attribute_values}
+		existing_values = {row.attribute_value.casefold() for row in doc.item_attribute_values}
+		existing_abbrs = {row.abbr.casefold() for row in doc.item_attribute_values}
 		for value, abbr in values:
-			if value not in existing_values and abbr not in existing_abbrs:
+			if value.casefold() not in existing_values and abbr.casefold() not in existing_abbrs:
 				doc.append("item_attribute_values", {"attribute_value": value, "abbr": abbr})
 		doc.save(ignore_permissions=True)
 
@@ -526,9 +556,7 @@ def stockable_item_codes(product):
 
 
 def variant_codes(product):
-	return frappe.get_all(
-		"Item", filters={"variant_of": demo_item_code(product)}, pluck="name"
-	)
+	return frappe.get_all("Item", filters={"variant_of": demo_item_code(product)}, pluck="name")
 
 
 def collection_name(title):
@@ -549,9 +577,7 @@ def image_urls(slug):
 
 
 def refresh_images():
-	for name in frappe.get_all(
-		"Shop Product", filters={"item": ["like", f"{DEMO_PREFIX}%"]}, pluck="name"
-	):
+	for name in frappe.get_all("Shop Product", filters={"item": ["like", f"{DEMO_PREFIX}%"]}, pluck="name"):
 		doc = frappe.get_doc("Shop Product", name)
 		doc.images = []
 		for image in image_urls(doc.slug):

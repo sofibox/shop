@@ -97,10 +97,18 @@ def add_first_location(settings, warehouse: str | None = None) -> None:
 	Settings) when it is the company's, else from the company's first warehouse."""
 	if settings.get("fulfillment_locations"):
 		return
-	default = frappe.db.get_single_value("Stock Settings", "default_warehouse")
+	default = (
+		frappe.db.get_single_value("Stock Settings", "default_warehouse")
+		if frappe.get_meta("Stock Settings").has_field("default_warehouse")
+		else None
+	)
 	warehouse = (
 		warehouse
-		or (default if default and frappe.db.get_value("Warehouse", default, "company") == settings.company else None)
+		or (
+			default
+			if default and frappe.db.get_value("Warehouse", default, "company") == settings.company
+			else None
+		)
 		or frappe.db.get_value(
 			"Warehouse", {"company": settings.company, "is_group": 0, "disabled": 0}, "name", order_by="lft"
 		)

@@ -70,35 +70,19 @@ class TestVariants(IntegrationTestCase):
 		self.assertEqual(len(payload["variants"]), 6)
 		self.assertEqual(payload["missing_combinations"], 0)
 
-	def test_a_product_with_stock_gets_options_and_keeps_its_item(self):
+	def test_existing_stock_item_is_not_reparented_or_changed_by_options(self):
 		name = f"Stocked {frappe.generate_hash(length=6)}"
 		simple = products.create_product(product_name=name, price=300, opening_stock=5)
 		self.addCleanup(self.cleanup, simple["name"], name)
 		item = frappe.db.get_value("Shop Product", simple["name"], "item")
-		self.assertTrue(variants.get_variants(simple["name"])["has_history"])
-		# the version sold now has to be named
-		with self.assertRaises(frappe.ValidationError):
-			variants.set_options(simple["name"], OPTIONS)
-		result = variants.set_options(simple["name"], OPTIONS, current={"Size": "Small", "Colour": "Black"})
-		product = frappe.get_doc("Shop Product", simple["name"])
-		self.assertEqual((product.item, product.default_variant), (f"{item}-V", item))
-		self.assertEqual(frappe.db.get_value("Item", item, "variant_of"), product.item)
-		self.assertEqual(len(result["variants"]), 4)
-		kept = next(v for v in result["variants"] if v["item_code"] == item)
-		self.assertEqual(
-			(kept["attributes"], kept["stock"], kept["price"]), ({"Size": "Small", "Colour": "Black"}, 5, 300)
-		)
-		self.assertTrue(all(v["price"] == 300 for v in result["variants"]))
-
-		# a new option gives the versions there are the value named for it
-		coating = {"attribute": "Coating", "values": ["None", "Conformal"]}
-		with self.assertRaises(frappe.ValidationError):
-			variants.set_options(simple["name"], [*OPTIONS, coating])
-		grown = variants.set_options(simple["name"], [*OPTIONS, coating], current={"Coating": "None"})
-		self.assertEqual(len(grown["variants"]), 8)
-		kept = next(v for v in grown["variants"] if v["item_code"] == item)
-		self.assertEqual(kept["attributes"], {"Size": "Small", "Colour": "Black", "Coating": "None"})
-		self.assertEqual(kept["stock"], 5)
+		before = frappe.get_doc("Item", item).as_dict()
+		count = frappe.db.count("Item")
+		with self.assertRaisesRegex(frappe.ValidationError, "stock or sales history"):
+			variants.set_options(simple["name"], OPTIONS, current={"Size": "Small", "Colour": "Black"})
+		self.assertEqual(frappe.get_doc("Item", item).as_dict(), before)
+		self.assertEqual(frappe.db.count("Item"), count)
+		self.assertEqual(frappe.db.get_value("Shop Product", simple["name"], "item"), item)
+		self.assertEqual(products.get_product(simple["name"])["stock"], 5)
 
 	# --- what the product page shows ------------------------------------------
 

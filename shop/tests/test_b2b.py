@@ -18,6 +18,9 @@ ADDRESS = {"address_line1": "12 Industrial Way", "city": "Town", "pincode": "320
 def ensure(doctype, name, values):
 	if not frappe.db.exists(doctype, name):
 		frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True)
+	if doctype == "Item" and "disabled" in values:
+		frappe.db.set_value("Item", name, "disabled", values["disabled"])
+		frappe.clear_document_cache("Item", name)
 	return name
 
 
@@ -27,6 +30,12 @@ def lead_for(email: str) -> str:
 
 class TestTradeAccounts(IntegrationTestCase):
 	def setUp(self):
+		from shop.tests.utils import use_bank_transfer
+
+		use_bank_transfer(self)
+		from shop.tests.utils import use_settings
+
+		use_settings(self, allow_quote_requests=1, enable_bank_transfer=1)
 		frappe.db.delete("Shop Cart")
 		fresh_request()
 		for name in ("shop_session_customer", "shop_customer_rates"):
@@ -433,7 +442,9 @@ class TestTradeAccounts(IntegrationTestCase):
 		self.assertEqual(price["retail"], self.retail)
 		# what the storefront shows: the customer's own price, with the currency
 		self.assertEqual(price["display"], pricing.display_price(price["rate"]))
-		self.assertIn(pricing.store_currency(), price["display"])
+		self.assertEqual(
+			price["display"], frappe.utils.fmt_money(price["rate"], currency=pricing.store_currency())
+		)
 		frappe.set_user("Guest")
 		self.assertEqual(pricing.get_price(ITEM)["rate"], self.retail)
 
@@ -630,6 +641,12 @@ class TestTradeAccounts(IntegrationTestCase):
 
 class TestCustomerPrices(IntegrationTestCase):
 	def setUp(self):
+		from shop.tests.utils import use_bank_transfer
+
+		use_bank_transfer(self)
+		from shop.tests.utils import use_settings
+
+		use_settings(self, allow_quote_requests=1, enable_bank_transfer=1)
 		for name in ("shop_session_customer", "shop_customer_rates"):
 			if hasattr(frappe.local, name):
 				delattr(frappe.local, name)
@@ -652,6 +669,7 @@ class TestCustomerPrices(IntegrationTestCase):
 			frappe.get_doc(
 				{
 					"doctype": "Item",
+					"disabled": 0,
 					"item_code": self.item,
 					"item_name": self.item,
 					"item_group": self.child,
@@ -700,6 +718,12 @@ class TestStatements(IntegrationTestCase):
 	GROUP, OTHER = "_Test Statement Group", "_Test Other Group"
 
 	def setUp(self):
+		from shop.tests.utils import use_bank_transfer
+
+		use_bank_transfer(self)
+		from shop.tests.utils import use_settings
+
+		use_settings(self, allow_quote_requests=1, enable_bank_transfer=1)
 		for group in (self.GROUP, self.OTHER):
 			ensure(
 				"Customer Group",

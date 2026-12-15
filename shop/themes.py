@@ -330,7 +330,12 @@ def theme_component_names() -> list[str]:
 			path = os.path.join(components, folder, f"{folder}.json")
 			if os.path.isfile(path):
 				with open(path, encoding="utf-8") as f:
-					names.append(json.load(f).get("name") or folder)
+					fixture = json.load(f)
+					name = fixture.get("name") or folder
+					names.append(name)
+					from shop.template_components import component_version_name
+
+					names.append(component_version_name(name, frappe.parse_json(fixture["block"])))
 	return names
 
 

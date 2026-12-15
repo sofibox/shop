@@ -198,56 +198,39 @@ def can_add_options(item_code: str) -> bool:
 def set_options(product: str, options: list, current: dict | None = None) -> dict:
 	"""Define which option sets a product varies by, then build the combinations.
 
-	A product with one version that has stock or sales stays that version: its item becomes the
-	variant current names, under a new template. A new option gives the versions that exist the
-	value current names for it. Either way their stock and history stay as they are."""
+	Items with stock or sales history cannot be reparented under ERPNext validation.
+	A new option on an existing template gives its variants the value current names."""
 	only_managers()
 	# ERPNext's variant code checks Item permissions, which the Shop Manager role doesn't have in Desk
 	with elevated():
 		doc = frappe.get_doc("Shop Product", product)
 		item = frappe.get_doc("Item", doc.item)
 		current = current or {}
+		if not item.has_variants and not can_add_options(item.name):
+			frappe.throw(
+				_(
+					"This item already has stock or sales history. Create a new product with options instead; the existing item and its ledger must remain unchanged."
+				)
+			)
 		for option in options:
 			save_attribute(option["attribute"], option.get("values") or [])
-		if not item.has_variants and not can_add_options(item.name):
-			values = {option["attribute"]: chosen(option, current) for option in options}
-			template = template_from(item, options)
-			item.variant_of = template.name
-			item.set("attributes", [])
-			for option in options:
-				item.append(
-					"attributes",
-					{"attribute": option["attribute"], "attribute_value": values[option["attribute"]]},
-				)
-			item.flags.ignore_permissions = True
-			try:
-				item.save(ignore_permissions=True)
-			except frappe.CannotChangeConstantError:
-				frappe.throw(
-					_(
-						"This version of ERPNext can't make an item with stock or sales a variant. Update ERPNext to add options to this product."
-					)
-				)
-			doc.item = template.name
-			doc.default_variant = item.name
-		else:
-			existing = variant_codes(item.name) if item.has_variants else []
-			known = {row.attribute for row in item.get("attributes")}
-			added = [option for option in options if option["attribute"] not in known]
-			values = {option["attribute"]: chosen(option, current) for option in added} if existing else {}
-			item.has_variants = 1
-			item.set("attributes", [])
-			for option in options:
-				item.append("attributes", {"attribute": option["attribute"]})
-			item.flags.ignore_permissions = True
-			item.save(ignore_permissions=True)
-			for code in existing:
-				variant = frappe.get_doc("Item", code)
-				for attribute, value in values.items():
-					variant.append("attributes", {"attribute": attribute, "attribute_value": value})
-				if values:
-					variant.flags.ignore_permissions = True
-					variant.save(ignore_permissions=True)
+		existing = variant_codes(item.name) if item.has_variants else []
+		known = {row.attribute for row in item.get("attributes")}
+		added = [option for option in options if option["attribute"] not in known]
+		values = {option["attribute"]: chosen(option, current) for option in added} if existing else {}
+		item.has_variants = 1
+		item.set("attributes", [])
+		for option in options:
+			item.append("attributes", {"attribute": option["attribute"]})
+		item.flags.ignore_permissions = True
+		item.save(ignore_permissions=True)
+		for code in existing:
+			variant = frappe.get_doc("Item", code)
+			for attribute, value in values.items():
+				variant.append("attributes", {"attribute": attribute, "attribute_value": value})
+			if values:
+				variant.flags.ignore_permissions = True
+				variant.save(ignore_permissions=True)
 		doc.has_variants = 1
 		store_options(doc, options)
 		return generate(product)
@@ -315,6 +298,8 @@ def make_combinations(doc, template_price: float, opening_stock: float, settings
 		from erpnext.controllers.item_variant import create_variant
 
 		variant = create_variant(doc.item, combination)
+		# New variants follow their template, not a site-wide creation default.
+		variant.disabled = frappe.get_cached_value("Item", doc.item, "disabled")
 		variant.flags.ignore_permissions = True
 		variant.insert(ignore_permissions=True)
 		if template_price:
@@ -412,6 +397,7 @@ def create_variant_product(
 	item = frappe.get_doc(
 		{
 			"doctype": "Item",
+			"disabled": 0,
 			"item_code": item_code,
 			"item_name": product_name,
 			"item_group": item_group or default_item_group(),

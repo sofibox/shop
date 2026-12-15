@@ -8,8 +8,13 @@ class TestDemo(IntegrationTestCase):
 	def test_setup_is_idempotent(self):
 		demo.setup()
 		demo.setup()
-		self.assertEqual(frappe.db.count("Shop Product"), len(demo.PRODUCTS))
-		self.assertEqual(frappe.db.count("Shop Collection"), len(demo.COLLECTIONS))
+		self.assertEqual(
+			frappe.db.count("Shop Product", {"item": ["like", demo.DEMO_PREFIX + "%"]}), len(demo.PRODUCTS)
+		)
+		self.assertEqual(
+			frappe.db.count("Shop Collection", {"title": ["in", [row["title"] for row in demo.COLLECTIONS]]}),
+			len(demo.COLLECTIONS),
+		)
 
 	def test_variant_templates(self):
 		for template in ("SHOP-DEMO-001", "SHOP-DEMO-002"):
@@ -18,7 +23,11 @@ class TestDemo(IntegrationTestCase):
 
 	def test_published_products_have_price_and_stock(self):
 		settings = frappe.get_cached_doc("Shop Settings")
-		for product in frappe.get_all("Shop Product", filters={"published": 1}, fields=["item", "has_variants"]):
+		for product in frappe.get_all(
+			"Shop Product",
+			filters={"published": 1, "item": ["like", demo.DEMO_PREFIX + "%"]},
+			fields=["item", "has_variants"],
+		):
 			items = (
 				frappe.get_all("Item", filters={"variant_of": product.item}, pluck="name")
 				if product.has_variants
@@ -26,7 +35,9 @@ class TestDemo(IntegrationTestCase):
 			)
 			for item_code in items:
 				self.assertTrue(
-					frappe.db.exists("Item Price", {"item_code": item_code, "price_list": settings.price_list}),
+					frappe.db.exists(
+						"Item Price", {"item_code": item_code, "price_list": settings.price_list}
+					),
 					f"no price for {item_code}",
 				)
 
