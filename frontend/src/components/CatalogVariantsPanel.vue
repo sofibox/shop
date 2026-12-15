@@ -16,10 +16,10 @@
 						<div>
 							<div class="text-sm font-medium text-ink-gray-8">This product has one version</div>
 							<p class="mt-0.5 text-p-sm text-ink-gray-6">
-								{{ data.has_history ? 'This item has stock or sales history. Create a new product with options to keep its existing records intact.' : 'Add options like size or colour to sell more than one version.' }}
+								Add options like size or colour to sell more than one version.
 							</p>
 						</div>
-						<Button :disabled="data.has_history" @click="startEditing">Add options</Button>
+						<Button @click="startEditing">Add options</Button>
 					</div>
 				</template>
 
@@ -319,7 +319,6 @@ function variantLabel(variant: Variant) {
 }
 
 function startEditing() {
-	if (data.value && !data.value.has_variants && data.value.has_history) return
 	draftOptions.value = (data.value?.options || []).map((option) => ({
 		attribute: option.attribute,
 		values: [...option.values],

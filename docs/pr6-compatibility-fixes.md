@@ -8,7 +8,7 @@ This change is based on the pinned PR6 staging branch, not on an upstream releas
 - Shop-created products and charge items explicitly create enabled ERPNext Items. Newly generated variants inherit the template's disabled state. Existing Items and site-wide defaults are not enabled automatically.
 - Demo attribute setup compares values and abbreviations case-insensitively, matching ERPNext validation.
 - When upgraded template block IDs conflict with installed components, Shop creates content-versioned components and points only the shipped templates to them. Existing live components and customized pages are retained. Repeating sync does not accumulate copies of the same version.
-- Converting a simple Item that already has stock/sales history into a variant is rejected before creating a template or modifying attributes. ERPNext prohibits this operation; create a new product with options instead. The merchant UI explains this limit. No core validation is bypassed.
+- Preserve upstream conversion of an existing stocked Item into a variant when ERPNext supports it. Unsupported ERPNext keeps its validation and the upstream explanatory message. A savepoint rolls back partial templates/attributes when the action fails. The UI permits the upstream action; no permanent history-based disable or core bypass is added. The stocked-item success test remains intact and reports a dependency skip on unsupported ERPNext, after asserting rollback integrity.
 - Webshop Shopping Cart payment callbacks are delegated to its controller when Webshop is installed; Shop-owned orders retain Shop's behavior. Gateway selection remains ERPNext's module-level implementation; compatibility of live checkout/gateway combinations still requires sandbox acceptance.
 
 ## Test isolation
